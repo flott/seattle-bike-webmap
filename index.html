@@ -95,6 +95,15 @@
                 width: 100%;
                 display: block;
             }
+
+            .circle-icon {
+                width: 10px;
+                height: 10px;
+                background-color: #4a4a4a;
+                border: 1.5px solid #ffffff;
+                border-radius: 50%;
+                box-shadow: 0 0 2px rgba(0, 0, 0, 0.3); /* Makes it pop over the white legend background */
+            }
         </style>
 
         <script type="importmap">
@@ -111,6 +120,14 @@
 
         <details class="legend">
             <summary class="legend-summary">SDOT Bike Facilities</summary>
+
+            <h5>Points of Interest</h5>
+            <div class="legend-item">
+                <div class="symbol-indicator">
+                    <div class="circle-icon"></div>
+                </div>
+                Bike Racks (Zoom 17+)
+            </div>
 
             <div class="legend-content">
                 <h5>Healthy Streets (Background)</h5>
@@ -230,7 +247,8 @@
                 "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services/SDOT_Bike_Facilities/FeatureServer";
             const healthyStreetsUrl =
                 "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services/Healthy_Streets/FeatureServer/0";
-
+            const bikeRacksUrl =
+                "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services/Bicycle_Racks_(Active)/FeatureServer/0";
             map.on("load", async () => {
                 try {
                     // 0. Fetch & initialize Healthy Streets FIRST so it draws beneath the bike lanes
@@ -378,6 +396,26 @@
                         };
                     });
                     existingLayer.addSourcesAndLayersTo(map);
+
+                    // 4. Fetch & initialize Bike Racks as a native circle layer
+                    const racksLayer =
+                        await maplibreArcGIS.FeatureLayer.fromUrl(bikeRacksUrl);
+                    racksLayer.layers.forEach((layer) => {
+                        // Change the layer type from 'symbol' to 'circle'
+                        layer.type = "circle";
+
+                        // Define clean, default vector dot properties
+                        layer.paint = {
+                            "circle-radius": 5, // Size of the point in pixels
+                            "circle-color": "#4a4a4a", // Dark gray fill
+                            "circle-stroke-width": 1.5, // Sharp outline
+                            "circle-stroke-color": "#ffffff",
+                        };
+
+                        // Keep your block-scale restriction
+                        layer.minzoom = 17;
+                    });
+                    racksLayer.addSourcesAndLayersTo(map);
                 } catch (error) {
                     console.error("Error loading ArcGIS layers:", error);
                 }
