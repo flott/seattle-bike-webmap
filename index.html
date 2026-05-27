@@ -9,7 +9,6 @@
             href="https://unpkg.com/maplibre-gl@5.23.0/dist/maplibre-gl.css"
             rel="stylesheet"
         />
-
         <link
             rel="icon"
             href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚲</text></svg>"
@@ -95,22 +94,40 @@
                 width: 100%;
                 display: block;
             }
-
+            .symbol-indicator {
+                width: 30px;
+                margin-right: 10px;
+                flex-shrink: 0;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+            }
             .circle-icon {
                 width: 10px;
                 height: 10px;
                 background-color: #4a4a4a;
                 border: 1.5px solid #ffffff;
                 border-radius: 50%;
-                box-shadow: 0 0 2px rgba(0, 0, 0, 0.3); /* Makes it pop over the white legend background */
+                box-shadow: 0 0 2px rgba(0, 0, 0, 0.3);
+            }
+
+            /* Clean styling helper for our toggle control alignment */
+            .toggle-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                user-select: none;
+            }
+            .toggle-header input {
+                cursor: pointer;
+                margin: 12px 0 6px 0;
             }
         </style>
 
         <script type="importmap">
             {
                 "imports": {
-                    "maplibre-gl": "https://esm.run/maplibre-gl@5.23.0",
-                    "maplibre-arcgis": "https://unpkg.com/@esri/maplibre-arcgis@1.1.0/dist/esm/maplibre-arcgis.min.js"
+                    "maplibre-gl": "https://esm.run/maplibre-gl@5.23.0"
                 }
             }
         </script>
@@ -120,16 +137,15 @@
 
         <details class="legend">
             <summary class="legend-summary">SDOT Bike Facilities</summary>
-
-            <h5>Points of Interest</h5>
-            <div class="legend-item">
-                <div class="symbol-indicator">
-                    <div class="circle-icon"></div>
-                </div>
-                Bike Racks (Zoom 17+)
-            </div>
-
             <div class="legend-content">
+                <h5>Points of Interest</h5>
+                <div class="legend-item">
+                    <div class="symbol-indicator">
+                        <div class="circle-icon"></div>
+                    </div>
+                    Bike Racks (Zoom 17+)
+                </div>
+
                 <h5>Healthy Streets (Background)</h5>
                 <div class="legend-item">
                     <div class="line-indicator">
@@ -188,7 +204,15 @@
                     Misc Off-Street Facility
                 </div>
 
-                <h5>Planned Facilities</h5>
+                <div class="toggle-header">
+                    <h5>Planned Facilities</h5>
+                    <input
+                        type="checkbox"
+                        id="toggle-planned"
+                        aria-label="Toggle Planned Facilities"
+                    />
+                </div>
+
                 <div class="legend-item">
                     <div class="line-indicator">
                         <span style="border-bottom: 3px dashed #00a85d"></span>
@@ -232,7 +256,6 @@
 
         <script type="module">
             import maplibregl from "maplibre-gl";
-            import * as maplibreArcGIS from "maplibre-arcgis";
 
             const map = new maplibregl.Map({
                 container: "map",
@@ -243,182 +266,208 @@
 
             map.addControl(new maplibregl.NavigationControl(), "top-left");
 
-            const featureServerUrl =
+            const sdotService =
                 "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services/SDOT_Bike_Facilities/FeatureServer";
-            const healthyStreetsUrl =
+            const healthyService =
                 "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services/Healthy_Streets/FeatureServer/0";
-            const bikeRacksUrl =
+            const racksService =
                 "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services/Bicycle_Racks_(Active)/FeatureServer/0";
-            map.on("load", async () => {
-                try {
-                    // 0. Fetch & initialize Healthy Streets FIRST so it draws beneath the bike lanes
-                    const healthyLayer =
-                        await maplibreArcGIS.FeatureLayer.fromUrl(
-                            healthyStreetsUrl,
-                        );
 
-                    healthyLayer.layers.forEach((layer) => {
-                        layer.paint = {
-                            "line-color": [
-                                "match",
-                                ["get", "TYPE"],
-                                "Permanent",
-                                "#AA00FF", // rgb(170, 0, 255)
-                                "Planned",
-                                "#FFFF00", // rgb(255, 255, 0)
-                                "Pilot",
-                                "#FFFF00", // rgb(255, 255, 0)
-                                "#828282", // Fallback gray
-                            ],
-                            // Slightly wider line weights so it serves as a nice background highlight
-                            "line-width": 12,
-                        };
-                    });
-                    healthyLayer.addSourcesAndLayersTo(map);
+            const getEsriGeoJsonUrl = (baseUrl, fields) => {
+                return `${baseUrl}/query?where=1%3D1&outFields=${fields}&f=geojson&outSR=4326&resultType=tile`;
+            };
 
-                    // 1. Fetch Layer 3 (Planned Bike Facilities)
-                    const plannedLayer =
-                        await maplibreArcGIS.FeatureLayer.fromUrl(
-                            `${featureServerUrl}/3`,
-                        );
+            map.on("load", () => {
+                map.addSource("healthy-streets-src", {
+                    type: "geojson",
+                    data: getEsriGeoJsonUrl(healthyService, "TYPE"),
+                });
 
-                    plannedLayer.layers.forEach((layer) => {
-                        layer.paint = {
-                            "line-color": [
-                                "match",
-                                ["get", "CATEGORY"],
-                                "BKF-NGW",
-                                "#00A85D",
-                                "BKF-PBL",
-                                "#1691D0",
-                                "BKF-BBL",
-                                "#1CB3FF",
-                                "BKF-BL",
-                                "#FF6C2C",
-                                "BKF-CLMB",
-                                "#00A85D",
-                                "BKF-SHW",
-                                "#1CB3FF",
-                                "BKF-OFFST",
-                                "#FF6C2C",
-                                "#828282",
-                            ],
-                            "line-width": [
-                                "match",
-                                ["get", "CATEGORY"],
-                                "BKF-NGW",
-                                3,
-                                "BKF-PBL",
-                                3,
-                                "BKF-BBL",
-                                2,
-                                "BKF-BL",
-                                2,
-                                "BKF-CLMB",
-                                1,
-                                "BKF-SHW",
-                                1,
-                                "BKF-OFFST",
-                                1,
-                                1,
-                            ],
-                            "line-dasharray": [
-                                "match",
-                                ["get", "CATEGORY"],
-                                "BKF-SHW",
-                                ["literal", [1, 0]],
-                                ["literal", [2, 2]],
-                            ],
-                        };
-                    });
-                    plannedLayer.addSourcesAndLayersTo(map);
+                map.addSource("planned-bike-src", {
+                    type: "geojson",
+                    data: getEsriGeoJsonUrl(`${sdotService}/3`, "CATEGORY"),
+                });
 
-                    // 2. Fetch Layer 1 (Multi-use Trails)
-                    const trailsLayer =
-                        await maplibreArcGIS.FeatureLayer.fromUrl(
-                            `${featureServerUrl}/1`,
-                        );
+                map.addSource("trails-src", {
+                    type: "geojson",
+                    data: getEsriGeoJsonUrl(`${sdotService}/1`, "OBJECTID"),
+                });
 
-                    trailsLayer.layers.forEach((layer) => {
-                        layer.paint = {
-                            "line-color": "#A83800",
-                            "line-width": 3,
-                        };
-                    });
-                    trailsLayer.addSourcesAndLayersTo(map);
+                map.addSource("existing-bike-src", {
+                    type: "geojson",
+                    data: getEsriGeoJsonUrl(`${sdotService}/2`, "CATEGORY"),
+                });
 
-                    // 3. Fetch Layer 2 (Existing Bike Facilities)
-                    const existingLayer =
-                        await maplibreArcGIS.FeatureLayer.fromUrl(
-                            `${featureServerUrl}/2`,
-                        );
+                map.addSource("bike-racks-src", {
+                    type: "geojson",
+                    data: getEsriGeoJsonUrl(racksService, "OBJECTID"),
+                });
 
-                    existingLayer.layers.forEach((layer) => {
-                        layer.paint = {
-                            "line-color": [
-                                "match",
-                                ["get", "CATEGORY"],
-                                "BKF-NGW",
-                                "#00A85D",
-                                "BKF-PBL",
-                                "#1691D0",
-                                "BKF-BBL",
-                                "#1CB3FF",
-                                "BKF-BL",
-                                "#FF6C2C",
-                                "BKF-CLMB",
-                                "#00A85D",
-                                "BKF-SHW",
-                                "#1CB3FF",
-                                "BKF-OFFST",
-                                "#FF6C2C",
-                                "#828282",
-                            ],
-                            "line-width": [
-                                "match",
-                                ["get", "CATEGORY"],
-                                "BKF-NGW",
-                                3,
-                                "BKF-PBL",
-                                3,
-                                "BKF-BBL",
-                                2,
-                                "BKF-BL",
-                                2,
-                                "BKF-CLMB",
-                                1,
-                                "BKF-SHW",
-                                1,
-                                "BKF-OFFST",
-                                1,
-                                1,
-                            ],
-                        };
-                    });
-                    existingLayer.addSourcesAndLayersTo(map);
+                // Layer 0: Healthy Streets
+                map.addLayer({
+                    id: "healthy-streets-layer",
+                    type: "line",
+                    source: "healthy-streets-src",
+                    paint: {
+                        "line-color": [
+                            "match",
+                            ["downcase", ["get", "TYPE"]],
+                            "permanent",
+                            "#AA00FF",
+                            "planned",
+                            "#FFFF00",
+                            "pilot",
+                            "#FFFF00",
+                            "#828282",
+                        ],
+                        "line-width": 12,
+                        "line-opacity": 0.3,
+                    },
+                });
 
-                    // 4. Fetch & initialize Bike Racks as a native circle layer
-                    const racksLayer =
-                        await maplibreArcGIS.FeatureLayer.fromUrl(bikeRacksUrl);
-                    racksLayer.layers.forEach((layer) => {
-                        // Change the layer type from 'symbol' to 'circle'
-                        layer.type = "circle";
+                // Layer 1: Planned Bike Facilities (Turned off by default)
+                map.addLayer({
+                    id: "planned-bike-layer",
+                    type: "line",
+                    source: "planned-bike-src",
+                    layout: {
+                        visibility: "none", // Hides it on initialization
+                    },
+                    paint: {
+                        "line-color": [
+                            "match",
+                            ["get", "CATEGORY"],
+                            "BKF-NGW",
+                            "#00A85D",
+                            "BKF-PBL",
+                            "#1691D0",
+                            "BKF-BBL",
+                            "#1CB3FF",
+                            "BKF-BL",
+                            "#FF6C2C",
+                            "BKF-CLMB",
+                            "#00A85D",
+                            "BKF-SHW",
+                            "#1CB3FF",
+                            "BKF-OFFST",
+                            "#FF6C2C",
+                            "#828282",
+                        ],
+                        "line-width": [
+                            "match",
+                            ["get", "CATEGORY"],
+                            "BKF-NGW",
+                            3,
+                            "BKF-PBL",
+                            3,
+                            "BKF-BBL",
+                            2,
+                            "BKF-BL",
+                            2,
+                            "BKF-CLMB",
+                            1,
+                            "BKF-SHW",
+                            1,
+                            "BKF-OFFST",
+                            1,
+                            1,
+                        ],
+                        "line-dasharray": [
+                            "match",
+                            ["get", "CATEGORY"],
+                            "BKF-SHW",
+                            ["literal", [1, 0]],
+                            ["literal", [2, 2]],
+                        ],
+                    },
+                });
 
-                        // Define clean, default vector dot properties
-                        layer.paint = {
-                            "circle-radius": 5, // Size of the point in pixels
-                            "circle-color": "#4a4a4a", // Dark gray fill
-                            "circle-stroke-width": 1.5, // Sharp outline
-                            "circle-stroke-color": "#ffffff",
-                        };
+                // Layer 2: Multi-use Trails
+                map.addLayer({
+                    id: "multi-use-trails-layer",
+                    type: "line",
+                    source: "trails-src",
+                    paint: {
+                        "line-color": "#A83800",
+                        "line-width": 3,
+                    },
+                });
 
-                        // Keep your block-scale restriction
-                        layer.minzoom = 17;
-                    });
-                    racksLayer.addSourcesAndLayersTo(map);
-                } catch (error) {
-                    console.error("Error loading ArcGIS layers:", error);
-                }
+                // Layer 3: Existing Bike Facilities
+                map.addLayer({
+                    id: "existing-bike-layer",
+                    type: "line",
+                    source: "existing-bike-src",
+                    paint: {
+                        "line-color": [
+                            "match",
+                            ["get", "CATEGORY"],
+                            "BKF-NGW",
+                            "#00A85D",
+                            "BKF-PBL",
+                            "#1691D0",
+                            "BKF-BBL",
+                            "#1CB3FF",
+                            "BKF-BL",
+                            "#FF6C2C",
+                            "BKF-CLMB",
+                            "#00A85D",
+                            "BKF-SHW",
+                            "#1CB3FF",
+                            "BKF-OFFST",
+                            "#FF6C2C",
+                            "#828282",
+                        ],
+                        "line-width": [
+                            "match",
+                            ["get", "CATEGORY"],
+                            "BKF-NGW",
+                            3,
+                            "BKF-PBL",
+                            3,
+                            "BKF-BBL",
+                            2,
+                            "BKF-BL",
+                            2,
+                            "BKF-CLMB",
+                            1,
+                            "BKF-SHW",
+                            1,
+                            "BKF-OFFST",
+                            1,
+                            1,
+                        ],
+                    },
+                });
+
+                // Layer 4: Bike Racks
+                map.addLayer({
+                    id: "bike-racks-layer",
+                    type: "circle",
+                    source: "bike-racks-src",
+                    minzoom: 17,
+                    paint: {
+                        "circle-radius": 5,
+                        "circle-color": "#4a4a4a",
+                        "circle-stroke-width": 1.5,
+                        "circle-stroke-color": "#ffffff",
+                    },
+                });
+
+                // 3. LISTEN FOR CHECKBOX TOGGLE INTERACTION
+                const plannedCheckbox =
+                    document.getElementById("toggle-planned");
+                plannedCheckbox.addEventListener("change", (e) => {
+                    // Update MapLibre visibility flag depending on if checkbox element is checked
+                    const visibilityValue = e.target.checked
+                        ? "visible"
+                        : "none";
+                    map.setLayoutProperty(
+                        "planned-bike-layer",
+                        "visibility",
+                        visibilityValue,
+                    );
+                });
             });
         </script>
     </body>
