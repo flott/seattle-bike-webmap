@@ -43,7 +43,6 @@
                 min-width: 240px;
                 display: block;
             }
-            /* The interactive header element */
             .legend-summary {
                 padding: 12px 15px;
                 font-weight: bold;
@@ -51,16 +50,14 @@
                 cursor: pointer;
                 outline: none;
                 user-select: none;
-                list-style: none; /* Hide standard HTML arrow */
+                list-style: none;
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
             }
-            /* Webkit fix to hide default disclosure triangle */
             .legend-summary::-webkit-details-marker {
                 display: none;
             }
-            /* Custom toggle indicator (+ / -) */
             .legend-summary::after {
                 content: "▲";
                 font-size: 10px;
@@ -69,7 +66,6 @@
             .legend[open] .legend-summary::after {
                 content: "▼";
             }
-            /* Scrollable body content container */
             .legend-content {
                 padding: 0 15px 15px 15px;
                 overflow-y: auto;
@@ -113,10 +109,30 @@
     <body>
         <div id="map"></div>
 
-        <details class="legend" open>
+        <details class="legend">
             <summary class="legend-summary">SDOT Bike Facilities</summary>
 
             <div class="legend-content">
+                <h5>Healthy Streets (Background)</h5>
+                <div class="legend-item">
+                    <div class="line-indicator">
+                        <span style="border-bottom: 4px solid #aa00ff"></span>
+                    </div>
+                    Permanent Healthy Streets
+                </div>
+                <div class="legend-item">
+                    <div class="line-indicator">
+                        <span
+                            style="
+                                border-bottom: 4px solid #ffff00;
+                                background-color: #333;
+                                outline: 1px solid #ddd;
+                            "
+                        ></span>
+                    </div>
+                    Planned / Pilot Healthy Streets
+                </div>
+
                 <h5>Existing Facilities</h5>
                 <div class="legend-item">
                     <div class="line-indicator">
@@ -201,7 +217,6 @@
             import maplibregl from "maplibre-gl";
             import * as maplibreArcGIS from "maplibre-arcgis";
 
-            // Initialize map instance using clean, tokenless CartoDB Positron styles
             const map = new maplibregl.Map({
                 container: "map",
                 style: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
@@ -213,10 +228,37 @@
 
             const featureServerUrl =
                 "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services/SDOT_Bike_Facilities/FeatureServer";
+            const healthyStreetsUrl =
+                "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services/Healthy_Streets/FeatureServer/0";
 
             map.on("load", async () => {
                 try {
-                    // 1. Fetch Layer 3 (Planned Bike Facilities) with custom categorized dash styling
+                    // 0. Fetch & initialize Healthy Streets FIRST so it draws beneath the bike lanes
+                    const healthyLayer =
+                        await maplibreArcGIS.FeatureLayer.fromUrl(
+                            healthyStreetsUrl,
+                        );
+
+                    healthyLayer.layers.forEach((layer) => {
+                        layer.paint = {
+                            "line-color": [
+                                "match",
+                                ["get", "TYPE"],
+                                "Permanent",
+                                "#AA00FF", // rgb(170, 0, 255)
+                                "Planned",
+                                "#FFFF00", // rgb(255, 255, 0)
+                                "Pilot",
+                                "#FFFF00", // rgb(255, 255, 0)
+                                "#828282", // Fallback gray
+                            ],
+                            // Slightly wider line weights so it serves as a nice background highlight
+                            "line-width": 12,
+                        };
+                    });
+                    healthyLayer.addSourcesAndLayersTo(map);
+
+                    // 1. Fetch Layer 3 (Planned Bike Facilities)
                     const plannedLayer =
                         await maplibreArcGIS.FeatureLayer.fromUrl(
                             `${featureServerUrl}/3`,
@@ -271,10 +313,9 @@
                             ],
                         };
                     });
-
                     plannedLayer.addSourcesAndLayersTo(map);
 
-                    // 2. Fetch Layer 1 (Multi-use Trails) with a simple uniform style
+                    // 2. Fetch Layer 1 (Multi-use Trails)
                     const trailsLayer =
                         await maplibreArcGIS.FeatureLayer.fromUrl(
                             `${featureServerUrl}/1`,
@@ -286,10 +327,9 @@
                             "line-width": 3,
                         };
                     });
-
                     trailsLayer.addSourcesAndLayersTo(map);
 
-                    // 3. Fetch Layer 2 (Existing Bike Facilities) with custom categorized styling
+                    // 3. Fetch Layer 2 (Existing Bike Facilities)
                     const existingLayer =
                         await maplibreArcGIS.FeatureLayer.fromUrl(
                             `${featureServerUrl}/2`,
@@ -337,7 +377,6 @@
                             ],
                         };
                     });
-
                     existingLayer.addSourcesAndLayersTo(map);
                 } catch (error) {
                     console.error("Error loading ArcGIS layers:", error);
