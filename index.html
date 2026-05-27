@@ -33,21 +33,71 @@
                 bottom: 20px;
                 right: 20px;
                 background: white;
-                padding: 15px;
+                padding: 0;
                 font-family: sans-serif;
+                font-size: 13px;
                 border-radius: 4px;
                 box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
                 z-index: 1;
+                max-height: 80vh;
+                min-width: 240px;
+                display: block;
+            }
+            /* The interactive header element */
+            .legend-summary {
+                padding: 12px 15px;
+                font-weight: bold;
+                font-size: 15px;
+                cursor: pointer;
+                outline: none;
+                user-select: none;
+                list-style: none; /* Hide standard HTML arrow */
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+            /* Webkit fix to hide default disclosure triangle */
+            .legend-summary::-webkit-details-marker {
+                display: none;
+            }
+            /* Custom toggle indicator (+ / -) */
+            .legend-summary::after {
+                content: "▲";
+                font-size: 10px;
+                color: #666;
+            }
+            .legend[open] .legend-summary::after {
+                content: "▼";
+            }
+            /* Scrollable body content container */
+            .legend-content {
+                padding: 0 15px 15px 15px;
+                overflow-y: auto;
+                max-height: calc(80vh - 45px);
+                border-top: 1px solid #ddd;
+            }
+            .legend h5 {
+                margin: 12px 0 6px 0;
+                font-size: 12px;
+                color: #555;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
             }
             .legend-item {
                 display: flex;
                 align-items: center;
-                margin-bottom: 5px;
+                margin-bottom: 6px;
             }
             .line-indicator {
-                width: 25px;
-                height: 4px;
+                width: 30px;
                 margin-right: 10px;
+                flex-shrink: 0;
+                display: flex;
+                align-items: center;
+            }
+            .line-indicator span {
+                width: 100%;
+                display: block;
             }
         </style>
 
@@ -63,30 +113,89 @@
     <body>
         <div id="map"></div>
 
-        <div class="legend">
-            <h4>SDOT Bike Facilities</h4>
-            <div class="legend-item">
-                <div
-                    class="line-indicator"
-                    style="border-bottom: 3px dashed #d95f02; height: 0"
-                ></div>
-                Planned Facilities (Layer 3)
+        <details class="legend" open>
+            <summary class="legend-summary">SDOT Bike Facilities</summary>
+
+            <div class="legend-content">
+                <h5>Existing Facilities</h5>
+                <div class="legend-item">
+                    <div class="line-indicator">
+                        <span style="border-bottom: 3px solid #00a85d"></span>
+                    </div>
+                    Neighborhood Greenways / Climbing Lanes
+                </div>
+                <div class="legend-item">
+                    <div class="line-indicator">
+                        <span style="border-bottom: 3px solid #1691d0"></span>
+                    </div>
+                    Protected Bike Lanes
+                </div>
+                <div class="legend-item">
+                    <div class="line-indicator">
+                        <span style="border-bottom: 2px solid #1cb3ff"></span>
+                    </div>
+                    Buffered Bike Lanes
+                </div>
+                <div class="legend-item">
+                    <div class="line-indicator">
+                        <span style="border-bottom: 2px solid #ff6c2c"></span>
+                    </div>
+                    Painted Bike Lanes
+                </div>
+                <div class="legend-item">
+                    <div class="line-indicator">
+                        <span style="border-bottom: 1px solid #1cb3ff"></span>
+                    </div>
+                    Sharrows
+                </div>
+                <div class="legend-item">
+                    <div class="line-indicator">
+                        <span style="border-bottom: 1px solid #ff6c2c"></span>
+                    </div>
+                    Misc Off-Street Facility
+                </div>
+
+                <h5>Planned Facilities</h5>
+                <div class="legend-item">
+                    <div class="line-indicator">
+                        <span style="border-bottom: 3px dashed #00a85d"></span>
+                    </div>
+                    Planned Greenways / Climbing Lanes
+                </div>
+                <div class="legend-item">
+                    <div class="line-indicator">
+                        <span style="border-bottom: 3px dashed #1691d0"></span>
+                    </div>
+                    Planned Protected Bike Lanes
+                </div>
+                <div class="legend-item">
+                    <div class="line-indicator">
+                        <span style="border-bottom: 2px dashed #1cb3ff"></span>
+                    </div>
+                    Planned Buffered Bike Lanes
+                </div>
+                <div class="legend-item">
+                    <div class="line-indicator">
+                        <span style="border-bottom: 2px dashed #ff6c2c"></span>
+                    </div>
+                    Planned Painted Bike Lanes / Off-Street
+                </div>
+                <div class="legend-item">
+                    <div class="line-indicator">
+                        <span style="border-bottom: 1px solid #1cb3ff"></span>
+                    </div>
+                    Planned Sharrows (Solid)
+                </div>
+
+                <h5>Trails</h5>
+                <div class="legend-item">
+                    <div class="line-indicator">
+                        <span style="border-bottom: 3px solid #a83800"></span>
+                    </div>
+                    Multi-use Trails
+                </div>
             </div>
-            <div class="legend-item">
-                <div
-                    class="line-indicator"
-                    style="background-color: #7570b3; height: 4px"
-                ></div>
-                Multi-use Trails (Layer 1)
-            </div>
-            <div class="legend-item">
-                <div
-                    class="line-indicator"
-                    style="background-color: #1b9e77; height: 3px"
-                ></div>
-                Existing Facilities (Layer 2)
-            </div>
-        </div>
+        </details>
 
         <script type="module">
             import maplibregl from "maplibre-gl";
@@ -115,27 +224,25 @@
 
                     plannedLayer.layers.forEach((layer) => {
                         layer.paint = {
-                            // Read the 'CATEGORY' property and apply the matching hex color
                             "line-color": [
                                 "match",
                                 ["get", "CATEGORY"],
                                 "BKF-NGW",
-                                "#00A85D", // Neighborhood Greenways (Green)
+                                "#00A85D",
                                 "BKF-PBL",
-                                "#1691D0", // Protected Bike Lanes (Blue)
+                                "#1691D0",
                                 "BKF-BBL",
-                                "#1CB3FF", // Buffered Bike Lanes (Light Blue)
+                                "#1CB3FF",
                                 "BKF-BL",
-                                "#FF6C2C", // Painted Bike Lanes (Orange)
+                                "#FF6C2C",
                                 "BKF-CLMB",
-                                "#00A85D", // Climbing Lanes (Green)
+                                "#00A85D",
                                 "BKF-SHW",
-                                "#1CB3FF", // Sharrows (Light Blue)
+                                "#1CB3FF",
                                 "BKF-OFFST",
-                                "#FF6C2C", // Misc Off Street (Orange)
-                                "#828282", // Default / Unidentified fallback (Gray)
+                                "#FF6C2C",
+                                "#828282",
                             ],
-                            // Read the 'CATEGORY' property and apply the matching width
                             "line-width": [
                                 "match",
                                 ["get", "CATEGORY"],
@@ -153,15 +260,14 @@
                                 1,
                                 "BKF-OFFST",
                                 1,
-                                1, // Default / Unidentified fallback width
+                                1,
                             ],
-                            // Conditionally apply a dash pattern based on the ESRI style property
                             "line-dasharray": [
                                 "match",
                                 ["get", "CATEGORY"],
                                 "BKF-SHW",
-                                ["literal", [1, 0]], // Sharrows are explicitly esriSLSSolid
-                                ["literal", [2, 2]], // All other planned features default to esriSLSDash
+                                ["literal", [1, 0]],
+                                ["literal", [2, 2]],
                             ],
                         };
                     });
@@ -176,7 +282,7 @@
 
                     trailsLayer.layers.forEach((layer) => {
                         layer.paint = {
-                            "line-color": "#A83800", // Rust brown matching [168,56,0,255]
+                            "line-color": "#A83800",
                             "line-width": 3,
                         };
                     });
@@ -191,27 +297,25 @@
 
                     existingLayer.layers.forEach((layer) => {
                         layer.paint = {
-                            // Read the 'CATEGORY' property and apply the matching hex color
                             "line-color": [
                                 "match",
                                 ["get", "CATEGORY"],
                                 "BKF-NGW",
-                                "#00A85D", // Neighborhood Greenways (Green)
+                                "#00A85D",
                                 "BKF-PBL",
-                                "#1691D0", // Protected Bike Lanes (Blue)
+                                "#1691D0",
                                 "BKF-BBL",
-                                "#1CB3FF", // Buffered Bike Lanes (Light Blue)
+                                "#1CB3FF",
                                 "BKF-BL",
-                                "#FF6C2C", // Painted Bike Lanes (Orange)
+                                "#FF6C2C",
                                 "BKF-CLMB",
-                                "#00A85D", // Climbing Lanes (Green)
+                                "#00A85D",
                                 "BKF-SHW",
-                                "#1CB3FF", // Sharrows (Light Blue)
+                                "#1CB3FF",
                                 "BKF-OFFST",
-                                "#FF6C2C", // Misc Off Street (Orange)
-                                "#828282", // Default / Unidentified fallback (Gray)
+                                "#FF6C2C",
+                                "#828282",
                             ],
-                            // Read the 'CATEGORY' property and apply the matching width
                             "line-width": [
                                 "match",
                                 ["get", "CATEGORY"],
@@ -229,7 +333,7 @@
                                 1,
                                 "BKF-OFFST",
                                 1,
-                                1, // Default / Unidentified fallback width
+                                1,
                             ],
                         };
                     });
