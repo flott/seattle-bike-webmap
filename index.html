@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Seattle Bike Facilities - MapLibre v5</title>
+
+        <link
+            href="https://unpkg.com/maplibre-gl@5.23.0/dist/maplibre-gl.css"
+            rel="stylesheet"
+        />
+
+        <link
+            rel="icon"
+            href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚲</text></svg>"
+        />
+
+        <style>
+            body,
+            html {
+                margin: 0;
+                padding: 0;
+                width: 100%;
+                height: 100%;
+                overflow: hidden;
+            }
+            #map {
+                width: 100%;
+                height: 100%;
+            }
+            .legend {
+                position: absolute;
+                bottom: 20px;
+                right: 20px;
+                background: white;
+                padding: 15px;
+                font-family: sans-serif;
+                border-radius: 4px;
+                box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
+                z-index: 1;
+            }
+            .legend-item {
+                display: flex;
+                align-items: center;
+                margin-bottom: 5px;
+            }
+            .line-indicator {
+                width: 25px;
+                height: 4px;
+                margin-right: 10px;
+            }
+        </style>
+
+        <script type="importmap">
+            {
+                "imports": {
+                    "maplibre-gl": "https://esm.run/maplibre-gl@5.23.0",
+                    "maplibre-arcgis": "https://unpkg.com/@esri/maplibre-arcgis@1.1.0/dist/esm/maplibre-arcgis.min.js"
+                }
+            }
+        </script>
+    </head>
+    <body>
+        <div id="map"></div>
+
+        <div class="legend">
+            <h4>SDOT Bike Facilities</h4>
+            <div class="legend-item">
+                <div
+                    class="line-indicator"
+                    style="border-bottom: 3px dashed #d95f02; height: 0"
+                ></div>
+                Planned Facilities (Layer 3)
+            </div>
+            <div class="legend-item">
+                <div
+                    class="line-indicator"
+                    style="background-color: #7570b3; height: 4px"
+                ></div>
+                Multi-use Trails (Layer 1)
+            </div>
+            <div class="legend-item">
+                <div
+                    class="line-indicator"
+                    style="background-color: #1b9e77; height: 3px"
+                ></div>
+                Existing Facilities (Layer 2)
+            </div>
+        </div>
+
+        <script type="module">
+            import maplibregl from "maplibre-gl";
+            import * as maplibreArcGIS from "maplibre-arcgis";
+
+            // Initialize map instance using clean, tokenless CartoDB Positron styles
+            const map = new maplibregl.Map({
+                container: "map",
+                style: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+                center: [-122.3321, 47.6062],
+                zoom: 11,
+            });
+
+            map.addControl(new maplibregl.NavigationControl(), "top-left");
+
+            const featureServerUrl =
+                "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services/SDOT_Bike_Facilities/FeatureServer";
+
+            map.on("load", async () => {
+                try {
+                    // 1. Fetch Layer 3 (Planned Bike Facilities) with custom categorized dash styling
+                    const plannedLayer =
+                        await maplibreArcGIS.FeatureLayer.fromUrl(
+                            `${featureServerUrl}/3`,
+                        );
+
+                    plannedLayer.layers.forEach((layer) => {
+                        layer.paint = {
+                            // Read the 'CATEGORY' property and apply the matching hex color
+                            "line-color": [
+                                "match",
+                                ["get", "CATEGORY"],
+                                "BKF-NGW",
+                                "#00A85D", // Neighborhood Greenways (Green)
+                                "BKF-PBL",
+                                "#1691D0", // Protected Bike Lanes (Blue)
+                                "BKF-BBL",
+                                "#1CB3FF", // Buffered Bike Lanes (Light Blue)
+                                "BKF-BL",
+                                "#FF6C2C", // Painted Bike Lanes (Orange)
+                                "BKF-CLMB",
+                                "#00A85D", // Climbing Lanes (Green)
+                                "BKF-SHW",
+                                "#1CB3FF", // Sharrows (Light Blue)
+                                "BKF-OFFST",
+                                "#FF6C2C", // Misc Off Street (Orange)
+                                "#828282", // Default / Unidentified fallback (Gray)
+                            ],
+                            // Read the 'CATEGORY' property and apply the matching width
+                            "line-width": [
+                                "match",
+                                ["get", "CATEGORY"],
+                                "BKF-NGW",
+                                3,
+                                "BKF-PBL",
+                                3,
+                                "BKF-BBL",
+                                2,
+                                "BKF-BL",
+                                2,
+                                "BKF-CLMB",
+                                1,
+                                "BKF-SHW",
+                                1,
+                                "BKF-OFFST",
+                                1,
+                                1, // Default / Unidentified fallback width
+                            ],
+                            // Conditionally apply a dash pattern based on the ESRI style property
+                            "line-dasharray": [
+                                "match",
+                                ["get", "CATEGORY"],
+                                "BKF-SHW",
+                                ["literal", [1, 0]], // Sharrows are explicitly esriSLSSolid
+                                ["literal", [2, 2]], // All other planned features default to esriSLSDash
+                            ],
+                        };
+                    });
+
+                    plannedLayer.addSourcesAndLayersTo(map);
+
+                    // 2. Fetch Layer 1 (Multi-use Trails) with a simple uniform style
+                    const trailsLayer =
+                        await maplibreArcGIS.FeatureLayer.fromUrl(
+                            `${featureServerUrl}/1`,
+                        );
+
+                    trailsLayer.layers.forEach((layer) => {
+                        layer.paint = {
+                            "line-color": "#A83800", // Rust brown matching [168,56,0,255]
+                            "line-width": 3,
+                        };
+                    });
+
+                    trailsLayer.addSourcesAndLayersTo(map);
+
+                    // 3. Fetch Layer 2 (Existing Bike Facilities) with custom categorized styling
+                    const existingLayer =
+                        await maplibreArcGIS.FeatureLayer.fromUrl(
+                            `${featureServerUrl}/2`,
+                        );
+
+                    existingLayer.layers.forEach((layer) => {
+                        layer.paint = {
+                            // Read the 'CATEGORY' property and apply the matching hex color
+                            "line-color": [
+                                "match",
+                                ["get", "CATEGORY"],
+                                "BKF-NGW",
+                                "#00A85D", // Neighborhood Greenways (Green)
+                                "BKF-PBL",
+                                "#1691D0", // Protected Bike Lanes (Blue)
+                                "BKF-BBL",
+                                "#1CB3FF", // Buffered Bike Lanes (Light Blue)
+                                "BKF-BL",
+                                "#FF6C2C", // Painted Bike Lanes (Orange)
+                                "BKF-CLMB",
+                                "#00A85D", // Climbing Lanes (Green)
+                                "BKF-SHW",
+                                "#1CB3FF", // Sharrows (Light Blue)
+                                "BKF-OFFST",
+                                "#FF6C2C", // Misc Off Street (Orange)
+                                "#828282", // Default / Unidentified fallback (Gray)
+                            ],
+                            // Read the 'CATEGORY' property and apply the matching width
+                            "line-width": [
+                                "match",
+                                ["get", "CATEGORY"],
+                                "BKF-NGW",
+                                3,
+                                "BKF-PBL",
+                                3,
+                                "BKF-BBL",
+                                2,
+                                "BKF-BL",
+                                2,
+                                "BKF-CLMB",
+                                1,
+                                "BKF-SHW",
+                                1,
+                                "BKF-OFFST",
+                                1,
+                                1, // Default / Unidentified fallback width
+                            ],
+                        };
+                    });
+
+                    existingLayer.addSourcesAndLayersTo(map);
+                } catch (error) {
+                    console.error("Error loading ArcGIS layers:", error);
+                }
+            });
+        </script>
+    </body>
+</html>
