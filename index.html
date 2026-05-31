@@ -3,7 +3,7 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Seattle Bike Facilities - MapLibre v5</title>
+        <title>Seattle Bike Facilities</title>
 
         <link
             href="https://unpkg.com/maplibre-gl@5.23.0/dist/maplibre-gl.css"
@@ -263,6 +263,15 @@
                 center: [-122.3321, 47.6062],
                 zoom: 11,
             });
+
+            // disable map rotation using right click + drag
+            map.dragRotate.disable();
+
+            // disable map rotation using keyboard
+            map.keyboard.disable();
+
+            // disable map rotation using touch rotation gesture
+            map.touchZoomRotate.disableRotation();
 
             map.addControl(new maplibregl.NavigationControl(), "top-left");
 
