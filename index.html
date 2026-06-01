@@ -275,6 +275,17 @@
 
             map.addControl(new maplibregl.NavigationControl(), "top-left");
 
+            map.addControl(
+                new maplibregl.GeolocateControl({
+                    positionOptions: {
+                        enableHighAccuracy: true, // Uses GPS instead of basic IP cell towers
+                    },
+                    trackUserLocation: true, // Continues to update position as you move or ride
+                    showUserHeading: true, // Displays an arrow indicating which direction your phone is facing
+                }),
+                "top-left", // Places it cleanly directly under your zoom buttons
+            );
+
             const sdotService =
                 "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services/SDOT_Bike_Facilities/FeatureServer";
             const healthyService =
